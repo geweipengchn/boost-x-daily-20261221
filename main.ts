@@ -1,8 +1,8 @@
-// Boost X Daily 2026-12-21 entry (Node 22, standard library only).
-// POSTS.json lists up to four public X posts, each a quote of or reply to a
-// different @makefunai pool post, each carrying make.fun or @makefunai plus
-// this round's play code, each answered post liked before submission.
-// This program validates the list shape and copies it to /output.
+// Boost X Daily entry for 2026-12-21, Node 22 standard library only.
+// POSTS.json names up to four public X posts from one account. Each post
+// quotes or replies to a different make.fun pool post and carries the
+// round play code; the answered posts were liked before submission.
+// This program validates the list and copies it to the output folder.
 import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,19 +12,36 @@ const botDir = process.env.MAKEFUN_BOT_DIR ?? here;
 interface PostsFile { posts: string[] }
 const parsed = JSON.parse(readFileSync(join(botDir, 'POSTS.json'), 'utf8')) as PostsFile;
 if (!Array.isArray(parsed.posts) || parsed.posts.length < 1 || parsed.posts.length > 4) {
-  console.error('POSTS.json must list 1 to 4 posts'); process.exit(1);
+  console.error('POSTS.json must list between 1 and 4 posts');
+  process.exit(1);
 }
 const pattern = /^https:\/\/(www\.|mobile\.)?(x\.com|twitter\.com)\/([A-Za-z0-9_]+)\/status\/(\d+)$/;
 const seen = new Set<string>();
+let account = '';
 for (const [index, url] of parsed.posts.entries()) {
   const match = pattern.exec(url.trim());
-  if (!match) { console.error(`post ${index + 1} is not an X status address: ${url}`); process.exit(1); }
-  const handle = match[3], id = match[4];
-  if (handle.toLowerCase() === 'makefunai') { console.error(`post ${index + 1} names make.fun's own post`); process.exit(1); }
-  if (seen.has(id)) { console.error(`post ${index + 1} repeats status ${id}`); process.exit(1); }
+  if (!match) {
+    console.error(`post ${index + 1} is not an X status address: ${url}`);
+    process.exit(1);
+  }
+  const handle = match[3];
+  const id = match[4];
+  if (handle.toLowerCase() === 'makefunai') {
+    console.error(`post ${index + 1} names make.fun's own post`);
+    process.exit(1);
+  }
+  if (account && handle.toLowerCase() !== account) {
+    console.error(`post ${index + 1} is from a different account`);
+    process.exit(1);
+  }
+  account = handle.toLowerCase();
+  if (seen.has(id)) {
+    console.error(`post ${index + 1} repeats status ${id}`);
+    process.exit(1);
+  }
   seen.add(id);
-  console.log(`Boost entry post ${index + 1}: @${handle} status ${id}`);
+  console.log(`Boost post ${index + 1}: @${handle} status ${id}`);
 }
 mkdirSync(out, { recursive: true });
 copyFileSync(join(botDir, 'POSTS.json'), join(out, 'POSTS.json'));
-console.log(`Boost entry: ${parsed.posts.length} posts copied to ${out}`);
+console.log(`Boost entry ready for @${account}: ${parsed.posts.length} posts copied to ${out}`);
